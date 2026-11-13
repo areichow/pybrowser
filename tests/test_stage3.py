@@ -53,7 +53,7 @@ def test_complete_module_classification():
     scopes = build_index(Path("example.py"), SOURCE)
     module = scopes[0]
     categories = {m.category for m in real(module)}
-    assert {"-- docs --", "-- imports --", "-- constants --", "-- variables --", "Module Metadata", "Executable Code"} <= categories
+    assert {"-- docs --", "-- imports --", "-- constants --", "-- variables --", "Module Metadata", "-- executable --"} <= categories
     kinds = {m.kind for m in real(module)}
     assert {Kind.IF, Kind.FOR, Kind.WHILE, Kind.WITH, Kind.TRY, Kind.MATCH} <= kinds
 

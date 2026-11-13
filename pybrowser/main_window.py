@@ -272,13 +272,14 @@ class MainWindow(QMainWindow):
         lower_layout.addWidget(self.crumb)
         lower_layout.addWidget(self.editor)
         main = QSplitter(Qt.Orientation.Vertical)
+        self.vertical_splitter = main
         self.diagnostics = DiagnosticsPanel()
         self.diagnostics.activated.connect(self._navigate_diagnostic)
-        self.diagnostics.setVisible(False)
         main.addWidget(top)
         main.addWidget(lower)
         main.addWidget(self.diagnostics)
-        main.setSizes([280, 620, 0])
+        main.setSizes([280, 440, 180])
+        self.diagnostics.setVisible(False)
         central = QWidget()
         central_layout = QVBoxLayout(central)
         central_layout.setContentsMargins(0, 0, 0, 0)
@@ -332,9 +333,9 @@ class MainWindow(QMainWindow):
         references_action = QAction("References to Selected Name...", self)
         references_action.setShortcut("Shift+F12")
         references_action.triggered.connect(self.show_references_for_selection)
-        toggle_diagnostics_action = QAction("Show Diagnostics", self)
-        toggle_diagnostics_action.setCheckable(True)
-        toggle_diagnostics_action.toggled.connect(self.diagnostics.setVisible)
+        self.toggle_diagnostics_action = QAction("Show Diagnostics", self)
+        self.toggle_diagnostics_action.setCheckable(True)
+        self.toggle_diagnostics_action.toggled.connect(self.set_diagnostics_visible)
         typecheck_settings_action = QAction("Type Checker Settings...", self)
         typecheck_settings_action.triggered.connect(self.show_typecheck_settings)
         new_browser_action = QAction("New Browser", self)
@@ -390,7 +391,7 @@ class MainWindow(QMainWindow):
         tools_menu.addAction(typecheck_action)
         tools_menu.addAction(native_diagnostics_action)
         tools_menu.addAction(references_action)
-        tools_menu.addAction(toggle_diagnostics_action)
+        tools_menu.addAction(self.toggle_diagnostics_action)
         tools_menu.addSeparator()
         tools_menu.addAction(typecheck_settings_action)
         structure_menu = self.menuBar().addMenu("&Structure")
@@ -535,7 +536,7 @@ class MainWindow(QMainWindow):
         target = self.world.modules[0].path if self.world.single_file else self.world.root
         task = TypeCheckTask(target, values["checker"], values["executable"], values["python_path"], self.typecheck_signals)
         self.typecheck_running = True
-        self.diagnostics.setVisible(True)
+        self.set_diagnostics_visible(True)
         self.diagnostics.summary.setText("Type checking in background...")
         self.statusBar().showMessage("Running type checker...")
         self.thread_pool.start(task)
@@ -543,11 +544,18 @@ class MainWindow(QMainWindow):
     def _typecheck_finished(self, result):
         self.typecheck_running = False
         self.diagnostics.set_result(result)
-        self.diagnostics.setVisible(True)
+        self.set_diagnostics_visible(True)
         if result.fatal_error:
             self.statusBar().showMessage(f"Type checker failed: {result.fatal_error}", 8000)
         else:
             self.statusBar().showMessage(f"Type check complete: {result.error_count} error(s), {result.warning_count} warning(s)", 8000)
+
+    def set_diagnostics_visible(self, visible: bool):
+        if hasattr(self, "toggle_diagnostics_action") and self.toggle_diagnostics_action.isChecked() != visible:
+            self.toggle_diagnostics_action.blockSignals(True)
+            self.toggle_diagnostics_action.setChecked(visible)
+            self.toggle_diagnostics_action.blockSignals(False)
+        self.diagnostics.setVisible(visible)
 
     def _navigate_diagnostic(self, diagnostic):
         if self.editor.document().isModified() and not self._confirm_discard():
@@ -1772,7 +1780,7 @@ class MainWindow(QMainWindow):
     def show_native_diagnostics(self):
         diagnostics = tuple(diagnostic for module in self.semantic_modules.values() for diagnostic in module.diagnostics)
         self.diagnostics.set_native_diagnostics(diagnostics)
-        self.diagnostics.setVisible(True)
+        self.set_diagnostics_visible(True)
 
     def show_references_for_selection(self):
         name = self._callable_name_at_cursor()

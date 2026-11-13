@@ -173,3 +173,43 @@ def test_repeated_member_saves_keep_following_member_boundary(
             workspace.write_service.discard_all_staged(window)
         workspace.unregister(window, emit=False)
         window.close(); window.deleteLater(); app.sendPostedEvents(); app.processEvents()
+
+
+def test_diagnostics_panel_opens_with_reasonable_size(tmp_path, app, monkeypatch, no_modal_dialogs):
+    monkeypatch.setattr(MainWindow, "_start_background_index", lambda self: None)
+    monkeypatch.setattr(MainWindow, "_watch_world", lambda self: None)
+    monkeypatch.setattr(MainWindow, "_watch_current_file", lambda self: None)
+
+    workspace = Workspace()
+    window = MainWindow(workspace=workspace)
+    try:
+        window.show()
+        app.processEvents()
+
+        assert not window.diagnostics.isVisible()
+        assert not window.toggle_diagnostics_action.isChecked()
+
+        window.show_native_diagnostics()
+        app.processEvents()
+
+        assert window.diagnostics.isVisible()
+        assert window.toggle_diagnostics_action.isChecked()
+        assert window.diagnostics.height() >= 120
+
+        # Toggle off
+        window.set_diagnostics_visible(False)
+        app.processEvents()
+
+        assert not window.diagnostics.isVisible()
+        assert not window.toggle_diagnostics_action.isChecked()
+
+        # Toggle on via menu action
+        window.toggle_diagnostics_action.trigger()
+        app.processEvents()
+
+        assert window.diagnostics.isVisible()
+        assert window.toggle_diagnostics_action.isChecked()
+        assert window.diagnostics.height() >= 120
+    finally:
+        workspace.unregister(window, emit=False)
+        window.close(); window.deleteLater(); app.sendPostedEvents(); app.processEvents()

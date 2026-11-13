@@ -1,6 +1,6 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QLabel, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QSplitter, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 
 class DiagnosticsPanel(QWidget):
@@ -8,6 +8,7 @@ class DiagnosticsPanel(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.preferred_height = 180
         self.summary = QLabel("Type checking has not run")
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Severity", "Location", "Rule", "Message"])
@@ -17,6 +18,42 @@ class DiagnosticsPanel(QWidget):
         layout.setContentsMargins(4, 4, 4, 4)
         layout.addWidget(self.summary)
         layout.addWidget(self.tree)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        parent = self.parentWidget()
+        if isinstance(parent, QSplitter):
+            idx = parent.indexOf(self)
+            sizes = parent.sizes()
+            target = getattr(self, "preferred_height", 180) or 180
+            if 0 <= idx < len(sizes) and sizes[idx] < target:
+                needed = target - sizes[idx]
+                prev = idx - 1 if idx > 0 else idx + 1
+                available = max(0, sizes[prev] - 120)
+                take = min(needed, available)
+                sizes[prev] -= take
+                needed -= take
+                if needed > 0:
+                    for i in range(len(sizes)):
+                        if i != idx and i != prev and needed > 0:
+                            avail = max(0, sizes[i] - 120)
+                            t = min(needed, avail)
+                            sizes[i] -= t
+                            needed -= t
+                allocated = (target - sizes[idx]) - needed
+                if allocated > 0:
+                    sizes[idx] += allocated
+                    parent.setSizes(sizes)
+
+    def hideEvent(self, event):
+        parent = self.parentWidget()
+        win = self.window()
+        if isinstance(parent, QSplitter) and win and win.isVisible():
+            idx = parent.indexOf(self)
+            sizes = parent.sizes()
+            if 0 <= idx < len(sizes) and sizes[idx] >= 60:
+                self.preferred_height = sizes[idx]
+        super().hideEvent(event)
 
     def set_native_diagnostics(self, diagnostics):
         self.tree.clear()
